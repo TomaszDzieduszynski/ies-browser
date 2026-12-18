@@ -7,7 +7,7 @@ in the same box with floor, walls and ceiling, as in a renderer's IES preview.
 
 or [try it on the sample files](https://tomaszdzieduszynski.github.io/ies-browser/?demo)
 
-Version 1.0.0 · runs in any modern browser · nothing to install · your files
+Version 1.0.0 · runs in any current browser with WebGL2 · nothing to install · your files
 never leave your computer
 
 ![IES Browser showing a folder of light distributions](images/screenshot.png)
@@ -20,13 +20,14 @@ never leave your computer
    files on the start screen.
 2. **Browse.** Pick a folder in the tree. Its files appear as thumbnails,
    rendered as you scroll, so folders with thousands of files stay quick. Tick
-   **subfolders** to see everything below the folder at once, or type in
-   **filter** to narrow it down by name.
+   **Subfolders** to see everything below the folder at once, or type in
+   **Filter** to narrow it down by name.
 3. **Look closer.** Click a thumbnail for a large render, the polar candela
    curve and the data in the file: manufacturer, luminaire, lamp, flux, power,
    peak intensity, angles.
 
-New files show up whenever you open a folder again, or after **Refresh**.
+New files show up whenever you open a folder again. New folders show up in
+the tree after **Refresh**.
 
 | Key | Action |
 |---|---|
@@ -43,18 +44,21 @@ single file. Then:
 
 - **Double-click it** and choose the folder once, as above (Chrome or Edge;
   Firefox loads a one-off snapshot of the folder instead).
-- **Or run `IES_Browser.bat`** next to it (Windows, needs Python). It starts a
-  small local web server and opens the page straight on its own folder, with
-  no folder to pick. On macOS or Linux: `python3 -m http.server 8765` in the
-  folder, then open `http://127.0.0.1:8765/IES_Browser.html`.
+- **Or run `IES_Browser.bat`** next to it (Windows, needs Python on the
+  PATH). It starts a small web server that only this computer can reach and
+  opens the page straight on its own folder, with no folder to pick. The
+  folder must not contain an `index.html`, which the server would show
+  instead. On macOS or Linux, run
+  `python3 -m http.server 8765 --bind 127.0.0.1` in the folder, then open
+  `http://127.0.0.1:8765/IES_Browser.html`.
 
 ## Good to know
 
 - The room is 4 × 5 m and 3 m high. The light hangs 2.8 m above the floor and
   0.4 m from the back wall, aimed straight down.
 - Exposure is set per file, so a 5 lm marker light and a 20,000 lm floodlight
-  both read well. Thumbnails compare shapes, not brightness. The **exposure**
-  slider brightens or darkens everything.
+  both read well. Thumbnails compare shapes, not brightness. The **Exposure**
+  slider under **View** brightens or darkens everything.
 - Only direct light is computed, plus an even fill for the light bouncing off
   the walls. It is a preview, not a lighting calculation.
 - C0 points to the right of the image and C90 into the back wall (angles
@@ -65,6 +69,9 @@ single file. Then:
   down. Tilt data is ignored.
 - The sample files in `samples/` are synthetic, made by
   `tools/make_samples.py`. They describe no real product.
+- IES Browser is an independent tool. It is not affiliated with or endorsed
+  by the Illuminating Engineering Society or any other holder of the "IES"
+  name.
 
 ## License and credits
 
@@ -72,6 +79,8 @@ single file. Then:
 
 Licensed under [Creative Commons Attribution-NonCommercial 4.0](LICENSE):
 you may share and adapt it for non-commercial purposes, as long as you credit
-the author.
+the author. The sample files in `samples/` and their generator
+`tools/make_samples.py` are an exception: they are dedicated to the public
+domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 What changed in each version: [CHANGELOG.md](CHANGELOG.md).

@@ -11,7 +11,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IES Browser</title>
 <meta name="author" content="Tomasz &quot;bzqp&quot; Dzieduszyński">
-<meta name="description" content="Browse folders of IES photometric files as V-Ray-style room previews. Runs locally in your browser.">
+<meta name="description" content="Browse folders of IES photometric files as room previews with floor, walls and ceiling. Runs locally in your browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23da5302'/%3E%3Cpath fill='%23fff' d='M22 18L9.6291519 51.9886257A30 30 0 0 0 22 60.2842712ZM22 18L37.8080996 61.4323968A30 30 0 0 0 52.2898363 54.0980212ZM22 18L60.7997028 40.4010189A30 30 0 0 0 61.1484398 24.9029262Z'/%3E%3Ccircle cx='22' cy='18' r='9' fill='%23000'/%3E%3C/svg%3E">
 <style>
   :root { --bg:#141414; --panel:#1c1c1c; --line:#2c2c2c; --fg:#ddd; --dim:#888; --acc:#da5302; }
@@ -292,7 +292,7 @@ function buildTable(d) {
   return out;
 }
 
-/* ================= scene: V-Ray-style box room ================= */
+/* ================= scene: box room ================= */
 const ROOM = { w: 4, h: 3, d: 5, light: [0, 2.8, 0.4], cam: [0, 1.5, 4.95], fov: 56 };
 function tableAt(tab, gDeg, pDeg) {
   pDeg = ((pDeg % 360) + 360) % 360;

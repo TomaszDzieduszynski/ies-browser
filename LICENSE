@@ -7,6 +7,10 @@ This work is licensed under the Creative Commons Attribution-NonCommercial
 non-commercial purposes, as long as you credit the author.
 https://creativecommons.org/licenses/by-nc/4.0/
 
+Exception: the sample photometric files in samples/ (and the generator
+tools/make_samples.py) are dedicated to the public domain under CC0 1.0
+Universal: https://creativecommons.org/publicdomain/zero/1.0/
+
 The full license text follows.
 
 =======================================================================
