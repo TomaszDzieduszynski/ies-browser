@@ -78,7 +78,7 @@ IES folder. The page is a single file. Then:
 
 ## License and credits
 
-<img src="images/bzqp_logo.png" width="40" align="middle" alt="bzqp"> Tomasz "bzqp" Dzieduszyński, 2026. With assistance from Claude Opus 5.5.
+<img src="images/bzqp_logo.png" width="40" align="middle" alt="bzqp"> Tomasz "bzqp" Dzieduszyński, 2026. With assistance from Claude Opus 5.5 and GPT-6.3 Astra.
 
 Licensed under [Creative Commons Attribution-NonCommercial 4.0](LICENSE):
 you may share and adapt it for non-commercial purposes, as long as you credit
