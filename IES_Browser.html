@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<!--
+  IES Browser
+  © 2026 Tomasz "bzqp" Dzieduszyński. With assistance from Claude Opus 5.5.
+  Licensed under Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0).
+  https://creativecommons.org/licenses/by-nc/4.0/
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IES Browser</title>
+<meta name="author" content="Tomasz &quot;bzqp&quot; Dzieduszyński">
+<meta name="description" content="Browse folders of IES photometric files as V-Ray-style room previews. Runs locally in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23da5302'/%3E%3Cpath fill='%23fff' d='M22 18L9.6291519 51.9886257A30 30 0 0 0 22 60.2842712ZM22 18L37.8080996 61.4323968A30 30 0 0 0 52.2898363 54.0980212ZM22 18L60.7997028 40.4010189A30 30 0 0 0 61.1484398 24.9029262Z'/%3E%3Ccircle cx='22' cy='18' r='9' fill='%23000'/%3E%3C/svg%3E">
+<style>
+  :root { --bg:#141414; --panel:#1c1c1c; --line:#2c2c2c; --fg:#ddd; --dim:#888; --acc:#da5302; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--fg);
+    font-family: Helvetica, "Helvetica Neue", Arial, sans-serif; font-size:13px; }
+  #top { height:40px; display:flex; align-items:center; gap:10px; padding:0 10px; border-bottom:1px solid var(--line); background:var(--panel); }
+  #top b { font-weight:bold; letter-spacing:.02em; white-space:nowrap; }
+  #top { overflow-x:auto; overflow-y:hidden; white-space:nowrap; scrollbar-width:none; }
+  #top > * { flex-shrink:0; }
+  @media (max-width: 900px) { #tree { width:190px; } }
+  #view { position:fixed; top:40px; right:10px; z-index:8; display:none; flex-direction:column; gap:10px; padding:12px 14px; background:var(--panel); border:1px solid var(--line); border-radius:6px; box-shadow:0 10px 30px rgba(0,0,0,.5); }
+  #view.on { display:flex; }
+  #view label { justify-content:space-between; gap:12px; }
+  #top .sp { flex:1; }
+  button, input[type=text] { font:inherit; background:#262626; color:var(--fg); border:1px solid #3a3a3a; border-radius:3px; padding:4px 9px; }
+  button:hover { border-color:#555; cursor:pointer; }
+  input[type=text] { width:170px; }
+  label { color:var(--dim); display:flex; align-items:center; gap:5px; user-select:none; }
+  input[type=range] { width:90px; accent-color:var(--acc); }
+  #wrap { position:absolute; top:40px; bottom:0; left:0; right:0; display:flex; }
+  #tree { width:280px; min-width:150px; overflow:auto; border-right:1px solid var(--line); padding:6px 0; resize:horizontal; background:var(--panel); }
+  .node { white-space:nowrap; }
+  .row { padding:2px 8px; cursor:pointer; overflow:hidden; text-overflow:ellipsis; }
+  .row:hover { background:#262626; }
+  .row.sel { background:#4a2410; color:#fff; }
+  .tw { display:inline-block; width:14px; color:var(--dim); }
+  .kids { padding-left:13px; }
+  #main { flex:1; overflow:auto; padding:10px; }
+  #status { color:var(--dim); padding:2px 2px 10px; }
+  #grid { display:grid; gap:8px; overflow-anchor:none; }
+  .cell { min-width:0; background:#000; border:1px solid var(--line); cursor:pointer; }
+  .cell:hover { border-color:var(--acc); }
+  .cell canvas { display:block; width:100%; aspect-ratio:1; }
+  .cell .nm { line-height:13px; padding:4px 6px; font-size:11px; color:#bbb; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cell .nm i { color:var(--dim); font-style:normal; }
+  .cell.err canvas { opacity:.25; }
+  #det { position:fixed; inset:0; background:rgba(0,0,0,.88); display:none; align-items:center; justify-content:center; z-index:9; }
+  #det.on { display:flex; }
+  #detbox { display:flex; gap:18px; background:var(--panel); padding:16px; border:1px solid var(--line); max-width:96vw; }
+  #big { width:min(620px,70vh); height:min(620px,70vh); background:#000; }
+  #side { width:300px; display:flex; flex-direction:column; gap:10px; }
+  #polar { width:300px; height:300px; background:#101010; }
+  #meta { font-size:12px; line-height:1.5; color:#ccc; word-break:break-word; }
+  #meta span { color:var(--dim); }
+  #hint { color:var(--dim); font-size:11px; }
+  #start { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; color:var(--dim); }
+  #start button { font-size:15px; padding:8px 18px; }
+  #top img { display:block; }
+  #empty { color:var(--dim); padding:30px 4px; }
+  #about { border:1px solid var(--line); padding:0; border-radius:10px; background:var(--panel); color:var(--fg); width:min(420px, calc(100% - 32px)); box-shadow:0 20px 60px rgba(0,0,0,.5); }
+  #about::backdrop { background:rgba(0,0,0,.6); }
+  .about { position:relative; padding:26px 26px 22px; text-align:center; }
+  .about .x { position:absolute; right:10px; top:10px; }
+  .about img { display:block; margin:0 auto 8px; }
+  .about h2 { font-size:20px; margin:0 0 6px; }
+  .about .ver { font-size:12px; font-weight:normal; color:var(--dim); }
+  .about .lead { color:var(--dim); margin:0 0 16px; line-height:1.4; }
+  .about dl { margin:0; text-align:left; display:grid; grid-template-columns:auto 1fr; gap:8px 14px; border-top:1px solid var(--line); padding-top:14px; }
+  .about dt { color:var(--dim); } .about dd { margin:0; } .about a { color:#ff8a4a; }
+</style>
+</head>
+<body>
+<div id="top">
+  <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23da5302'/%3E%3Cpath fill='%23fff' d='M22 18L9.6291519 51.9886257A30 30 0 0 0 22 60.2842712ZM22 18L37.8080996 61.4323968A30 30 0 0 0 52.2898363 54.0980212ZM22 18L60.7997028 40.4010189A30 30 0 0 0 61.1484398 24.9029262Z'/%3E%3Ccircle cx='22' cy='18' r='9' fill='%23000'/%3E%3C/svg%3E" width="22" height="22" alt=""><b>IES Browser</b>
+  <span class="sp"></span>
+  <input type="text" id="filter" placeholder="Filter">
+  <label title="Also show the files in the folders below"><input type="checkbox" id="rec"> Subfolders</label>
+  <button id="btnRefresh" title="Look for new files (F5)">Refresh</button>
+  <button id="btnView" title="Exposure, thumbnail size, rotation">View ▾</button>
+  <button id="aboutBtn">About</button>
+</div>
+<div id="view">
+  <label>Exposure <input type="range" id="expo" min="-3" max="3" step="0.25" value="0"></label>
+  <label>Size <input type="range" id="tsize" min="110" max="340" step="10" value="180"></label>
+  <label>Rotation <button id="btnRot" title="Rotate the light 90° (R)">0°</button></label>
+  <button id="btnPick" title="Open another folder">Open another folder…</button>
+</div>
+<div id="wrap">
+  <div id="tree"></div>
+  <div id="main"><div id="status"></div><div id="grid"></div></div>
+  <div id="start">
+    <div>Open the folder that holds your .ies files (subfolders are included).</div>
+    <button id="btnStart">Choose folder</button>
+    <button id="btnSamples" style="display:none">Try the sample files</button>
+    <div id="startNote" style="font-size:11px"></div>
+  </div>
+</div>
+<div id="det"><div id="detbox">
+  <canvas id="big"></canvas>
+  <div id="side"><canvas id="polar"></canvas><div id="meta"></div>
+    <div id="hint">← → previous / next · R rotate · Esc close</div></div>
+</div></div>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <div class="about">
+    <button class="x" id="aboutClose" aria-label="Close">×</button>
+    <img src="data:image/png;base64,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" alt="bzqp logo" width="64" height="64">
+    <h2 id="aboutTitle">IES Browser <span class="ver"></span></h2>
+    <p class="lead">Browse folders of IES light distributions as room previews. Runs locally in your browser: files never leave your computer.</p>
+    <dl>
+      <dt>Author</dt><dd>Tomasz “bzqp” Dzieduszyński, 2026</dd>
+      <dt>Credits</dt><dd>With assistance from Claude Opus 5.5</dd>
+      <dt>License</dt><dd><a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="license noopener">CC BY-NC 4.0</a>, non-commercial use with attribution</dd>
+      <dt>Source</dt><dd><a href="https://github.com/TomaszDzieduszynski/ies-browser" target="_blank" rel="noopener">github.com/TomaszDzieduszynski/ies-browser</a></dd>
+    </dl>
+  </div>
+</dialog>
+<input type="file" id="dirInput" webkitdirectory multiple style="display:none">
+
+<script>
+"use strict";
+/* IES Browser · © 2026 Tomasz "bzqp" Dzieduszyński · CC BY-NC 4.0 */
+const VERSION = "1.0.0";
+/* ================= IES parsing & sampling ================= */
+function parseIES(txt) {
+  const lines = txt.split(/\r\n?|\n/), meta = Object.create(null);
+  let i = 0, key, legacy = true;
+  for (; i < lines.length; i++) {
+    const s = lines[i].trim();
+    if (/^TILT\s*=/i.test(s)) break;
+    if (/^IES(?:NA)?:\s*LM-63-(1995|2002|2019)\b/i.test(s)) legacy = false;
+    const m = s.match(/^\[(\w+)\]\s*(.*)/);
+    if (!m) continue;
+    if (m[1].toUpperCase() !== "MORE") key = m[1].toUpperCase();
+    if (key) meta[key] = (meta[key] ? meta[key] + " " : "") + m[2].trim();
+  }
+  if (i >= lines.length) throw new Error("Missing TILT line");
+  const tilt = lines[i].replace(/^.*?=/, "").trim().toUpperCase();
+  const tokens = lines.slice(i + 1).join(" ").trim().split(/[\s,]+/);
+  let p = 0;
+  function number(label) {
+    const token = tokens[p++];
+    const x = Number(token);
+    if (!token || !Number.isFinite(x)) throw new Error("Missing or invalid " + label);
+    return x;
+  }
+  if (tilt === "INCLUDE") {
+    number("TILT geometry");
+    const n = number("TILT count");
+    if (!Number.isSafeInteger(n) || n < 1 || n > (tokens.length - p) / 2)
+      throw new Error("Invalid TILT count or truncated TILT data");
+    for (let j = 0; j < 2 * n; j++) number("TILT value");
+  }
+  const [nl, lm, mult, nv, nh, ptype, units, w, l, h, bf, blpf, watts] =
+    Array.from({ length: 13 }, () => number("IES header value"));
+  for (const [label, n] of [["vertical", nv], ["horizontal", nh]]) {
+    if (!Number.isSafeInteger(n) || n < 1 || n > 10000)
+      throw new Error("Invalid " + label + " angle count (expected an integer from 1 to 10000)");
+  }
+  if (![1, 2, 3].includes(ptype)) throw new Error("Unknown photometric type " + ptype);
+  const required = nv + nh + nv * nh;
+  if (tokens.length - p < required)
+    throw new Error("Truncated IES data: expected " + required + " angle and candela values, found " + (tokens.length - p));
+
+  function angles(n, label) {
+    const a = new Float64Array(n);
+    for (let j = 0; j < n; j++) {
+      a[j] = number(label + " angle");
+      if (j && a[j] < a[j - 1]) throw new Error(label + " angles must be non-decreasing");
+    }
+    return a;
+  }
+  const V = angles(nv, "Vertical"), H = angles(nh, "Horizontal");
+  // The second ballast field ceased to be a multiplier in LM-63-1995.
+  const k = mult * (bf || 1) * (legacy ? blpf : 1);
+  const C = new Float64Array(nv * nh);
+  let max = 0;
+  for (let j = 0; j < C.length; j++) {
+    const x = number("candela value") * k;
+    if (!Number.isFinite(x)) throw new Error("Candela value out of range");
+    C[j] = Math.max(0, x);
+    if (x > max) max = x;
+  }
+  return { meta, lamps: nl, lumens: lm, watts, ptype, units, size: [w, l, h], V, H, C, max, nv, nh,
+    tiltIgnored: tilt !== "NONE", bytes: V.byteLength + H.byteLength + C.byteLength + 2 * txt.length + 512 };
+}
+
+// Index of the lower interpolation knot. At repeated angles use the last measurement.
+function lower(xs, x) {
+  let a = 0, b = xs.length;
+  while (b - a > 1) { const m = (a + b) >> 1; if (xs[m] <= x) a = m; else b = m; }
+  return a;
+}
+function fraction(xs, a, x) {
+  const span = xs[a + 1] - xs[a];
+  return span > 0 ? Math.min(1, Math.max(0, (x - xs[a]) / span)) : 0;
+}
+function sampleAB(d, h, v) {
+  const { H, V, C, nv, nh } = d;
+  if (H[0] === 0 && H[nh - 1] === 90) h = Math.abs(h);
+  if (V[0] === 0 && V[nv - 1] === 90) v = Math.abs(v);
+  if (h < H[0] - 1e-6 || h > H[nh - 1] + 1e-6 || v < V[0] - 1e-6 || v > V[nv - 1] + 1e-6) return 0;
+  const i = lower(H, h), j = lower(V, v), th = fraction(H, i, h), tv = fraction(V, j, v);
+  const a = i * nv + j, b = th ? a + nv : a;
+  const x = tv ? C[a] * (1 - tv) + C[a + 1] * tv : C[a];
+  const y = tv ? C[b] * (1 - tv) + C[b + 1] * tv : C[b];
+  return x * (1 - th) + y * th;
+}
+
+function foldPhi(H, phi) {                   // map any C-angle onto the stored range
+  phi = ((phi % 360) + 360) % 360;
+  const first = H[0], last = H[H.length - 1];
+  if (H.length === 1) return first;
+  if (first === 0 && last === 90) { if (phi > 180) phi = 360 - phi; if (phi > 90) phi = 180 - phi; return phi; }
+  if (first === 0 && last === 180) { return phi > 180 ? 360 - phi : phi; }
+  if (first === 90 && last === 270) { if (phi < 90) return 180 - phi; if (phi > 270) return 540 - phi; return phi; }
+  return phi;
+}
+
+// The texture and polar plot share a Type C grid, C0 = +X, C90 = -Z.
+const TW = 360, STEPS = 4, TH = 180 * STEPS + 1;
+const rad = Math.PI / 180;
+let abAngles;
+function makeABAngles() {
+  // LM-75 Annex A, rotated to aim H=V=0 down. Positive H goes right,
+  // positive V toward the back. Write the unit ray as (right, back, down).
+  // B has polar axis X: (sin H, cos H sin V, cos H cos V).
+  // A has polar axis -Z: (cos V sin H, sin V, cos V cos H).
+  // Swapping right/back and H/V reuses the same inverse for A.
+  // Cache only the geometry of one quadrant, shared by every file.
+  const out = new Float64Array(91 * (90 * STEPS + 1) * 2);
+  let i = 0;
+  for (let p = 0; p <= 90; p++) {
+    for (let j = 0; j <= 90 * STEPS; j++) {
+      const g = j / STEPS * rad, right = Math.sin(g) * Math.cos(p * rad);
+      const back = Math.sin(g) * Math.sin(p * rad), down = Math.cos(g);
+      out[i++] = Math.asin(Math.min(1, right)) / rad;
+      out[i++] = right === 1 ? 0 : Math.atan2(back, down) / rad;
+    }
+  }
+  return out;
+}
+function buildTable(d) {
+  const { V, H, C, nv, nh, max } = d, out = new Float32Array(TW * TH);
+  if (!max) return out;
+  if (d.ptype !== 1) {
+    abAngles ||= makeABAngles();
+    const typeB = d.ptype === 2;
+    for (let p = 0; p < TW; p++) {
+      const q = Math.min(p, 360 - p), folded = Math.min(q, 180 - q);
+      const sh = q > 90 ? -1 : 1, sv = p > 180 ? -1 : 1;
+      let i = (typeB ? folded : 90 - folded) * (90 * STEPS + 1) * 2;
+      for (let j = 0; j <= 90 * STEPS; j++, i += 2) {
+        const h = abAngles[i + (typeB ? 0 : 1)] * sh;
+        const v = abAngles[i + (typeB ? 1 : 0)] * sv;
+        out[j * TW + p] = sampleAB(d, h, v) / max;
+      }
+    }
+    return out;
+  }
+
+  // Precompute horizontal interpolation once per plane, including the seam
+  // for full distributions whose last plane falls just short of 360°.
+  const planes = [];
+  for (let p = 0; p < TW; p++) {
+    let f = foldPhi(H, p);
+    if (f < H[0]) f += 360;
+    const a = lower(H, f);
+    const wrap = a === nh - 1 && H[a] < f && H[0] + 360 > H[a];
+    const b = wrap ? 0 : Math.min(a + 1, nh - 1);
+    const t = wrap ? (f - H[a]) / (H[0] + 360 - H[a]) : fraction(H, a, f);
+    planes.push({ a, b, t });
+  }
+  const col = new Float64Array(nh);
+  for (let j = 0; j < TH; j++) {
+    const g = j / STEPS;
+    if (g < V[0] || g > V[nv - 1]) continue;
+    const i = lower(V, g), t = fraction(V, i, g);
+    for (let h = 0, k = i; h < nh; h++, k += nv)
+      col[h] = (t ? C[k] * (1 - t) + C[k + 1] * t : C[k]) / max;
+    const start = j * TW;
+    if (nh === 1) out.fill(col[0], start, start + TW);
+    else for (let p = 0; p < TW; p++) {
+      const { a, b, t } = planes[p];
+      out[start + p] = col[a] * (1 - t) + col[b] * t;
+    }
+  }
+  return out;
+}
+
+/* ================= scene: V-Ray-style box room ================= */
+const ROOM = { w: 4, h: 3, d: 5, light: [0, 2.8, 0.4], cam: [0, 1.5, 4.95], fov: 56 };
+function tableAt(tab, gDeg, pDeg) {
+  pDeg = ((pDeg % 360) + 360) % 360;
+  const g = Math.min(180, Math.max(0, gDeg)) * STEPS;
+  const p0 = Math.floor(pDeg), p1 = (p0 + 1) % TW, tp = pDeg - p0;
+  const g0 = Math.floor(g), g1 = Math.min(TH - 1, g0 + 1), tg = g - g0;
+  const a = tab[g0 * TW + p0] * (1 - tp) + tab[g0 * TW + p1] * tp;
+  const b = tab[g1 * TW + p0] * (1 - tp) + tab[g1 * TW + p1] * tp;
+  return a * (1 - tg) + b * tg;
+}
+/* auto exposure: high percentile of direct illuminance on the visible surfaces; flux for the bounce fill */
+function sceneStats(tab, rotDeg) {
+  const { w, h, d, light: L } = ROOM, vals = [], N = 24;
+  const planes = [
+    (u, v) => [[-w/2 + u*w, v*h, 0], [0, 0, 1]],            // back wall
+    (u, v) => [[-w/2 + u*w, 0, v*d], [0, 1, 0]],            // floor
+    (u, v) => [[-w/2 + u*w, h, v*d], [0, -1, 0]],           // ceiling
+    (u, v) => [[-w/2, v*h, u*d], [1, 0, 0]],                // left
+    (u, v) => [[ w/2, v*h, u*d], [-1, 0, 0]],               // right
+  ];
+  for (const pl of planes) for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+    const [P, n] = pl(i / N, j / N);
+    const dx = P[0] - L[0], dy = P[1] - L[1], dz = P[2] - L[2], r2 = dx*dx + dy*dy + dz*dz, r = Math.sqrt(r2);
+    const c = -(n[0]*dx + n[1]*dy + n[2]*dz) / r; if (c <= 0) continue;
+    const g = Math.acos(Math.max(-1, Math.min(1, -dy / r))) * 180 / Math.PI;
+    const ph = Math.atan2(-dz, dx) * 180 / Math.PI - rotDeg;
+    const lux = tableAt(tab, g, ph) * c / r2;
+    if (lux > 0) vals.push(lux);
+  }
+  vals.sort((a, b) => a - b);
+  let flux = 0;
+  for (let j = 0; j < TH; j++) {
+    let sum = 0;
+    for (let p = 0; p < TW; p++) sum += tab[j * TW + p];
+    const lo = Math.max(0, j - .5), hi = Math.min(TH - 1, j + .5);
+    flux += sum * (Math.cos(lo * rad / STEPS) - Math.cos(hi * rad / STEPS)) * rad;
+  }
+  // With unit peak intensity, even a beam missed by every probe has a
+  // finite exposure. Bound the bounce fill if only faint spill was sampled.
+  const peak = vals.at(-1) || 0;
+  const hi = Math.max(vals[Math.floor(vals.length * .995)] || 0, peak * .05, .02, flux * .025);
+  return { hi, flux };
+}
+
+/* ================= WebGL renderer (one shared context) ================= */
+const gl = document.createElement("canvas").getContext("webgl2", { preserveDrawingBuffer: true, antialias: false });
+let prog, tex, U = {};
+function initGL() {
+  if (!gl) { alert("WebGL2 is not available in this browser."); return; }
+  const vs = `#version 300 es
+  in vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
+  const fs = `#version 300 es
+  precision highp float;
+  uniform sampler2D T; uniform vec2 R; uniform float E, A, rot; uniform vec3 Lp, ro; uniform float fov;
+  out vec4 o;
+  vec3 shade(vec2 frag){
+    vec2 uv = (frag / R) * 2. - 1.;
+    vec3 rd = normalize(vec3(uv.x, uv.y, -1. / tan(radians(fov * .5))));
+    vec3 lo = vec3(-${ROOM.w/2}.0, 0., 0.), hi = vec3(${ROOM.w/2}.0, ${ROOM.h}.0, ${ROOM.d}.0);
+    vec3 t1 = (lo - ro) / rd, t2 = (hi - ro) / rd, tf = max(t1, t2);
+    float t = min(min(tf.x, tf.y), tf.z);
+    vec3 n; float alb;
+    if (t == tf.x) { n = vec3(-sign(rd.x), 0., 0.); alb = .72; }
+    else if (t == tf.y) { n = vec3(0., -sign(rd.y), 0.); alb = rd.y < 0. ? .55 : .75; }
+    else { n = vec3(0., 0., -sign(rd.z)); alb = .75; }
+    vec3 P = ro + rd * t, d = P - Lp;
+    float r2 = dot(d, d); vec3 dn = d * inversesqrt(r2);
+    float g = atan(length(dn.xz), -dn.y) * 57.2957795;
+    float ph = atan(-dn.z, dn.x) * 57.2957795 - rot;
+    float I = texture(T, vec2((ph + .5) / ${TW}., (g * ${STEPS}. + .5) / ${TH}.)).r;
+    float Ed = I * max(dot(n, -dn), 0.) / r2;
+    // soft corner darkening for the bounce term
+    vec3 q = min(P - lo, hi - P); float edge = min(min(q.x + q.y, q.x + q.z), q.y + q.z);
+    float ao = .55 + .45 * smoothstep(0., .9, edge);
+    vec3 c = vec3(1., .86, .66) * alb * (Ed * E + A * ao);
+    return c;
+  }
+  void main(){
+    vec3 c = .25 * (shade(gl_FragCoord.xy + vec2(-.25,-.25)) + shade(gl_FragCoord.xy + vec2(.25,-.25))
+                  + shade(gl_FragCoord.xy + vec2(-.25,.25)) + shade(gl_FragCoord.xy + vec2(.25,.25)));
+    c = 1. - exp(-c);
+    o = vec4(pow(c, vec3(1. / 2.2)), 1.);
+  }`;
+  const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x);
+    if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+  prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  for (const k of ["T","R","E","A","rot","Lp","ro","fov"]) U[k] = gl.getUniformLocation(prog, k);
+  tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}
+const settings = { expo: 0, rot: 0 };
+/* render one IES into a 2D canvas of the given pixel size */
+function renderTo(canvas, px, d) {
+  const tab = buildTable(d);
+  if (d.statsRot !== settings.rot) {
+    d.stats = sceneStats(tab, settings.rot);
+    d.statsRot = settings.rot;
+  }
+  if (gl.canvas.width !== px || gl.canvas.height !== px) gl.canvas.width = gl.canvas.height = px;
+  gl.viewport(0, 0, px, px);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, TW, TH, 0, gl.RED, gl.FLOAT, tab);
+  const E = 2.2 * Math.pow(2, settings.expo) / d.stats.hi;
+  const area = 2 * (ROOM.w * ROOM.h + ROOM.w * ROOM.d + ROOM.h * ROOM.d);
+  gl.uniform1i(U.T, 0); gl.uniform2f(U.R, px, px); gl.uniform1f(U.E, E);
+  gl.uniform1f(U.A, E * d.stats.flux * 0.16 / area); gl.uniform1f(U.rot, settings.rot);
+  gl.uniform3fv(U.Lp, ROOM.light); gl.uniform3fv(U.ro, ROOM.cam); gl.uniform1f(U.fov, ROOM.fov);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  canvas.width = px; canvas.height = px;
+  canvas.getContext("2d").drawImage(gl.canvas, 0, 0);
+  return tab;
+}
+
+/* ================= polar plot ================= */
+function drawPolar(cv, d, tab) {
+  const S = 300 * devicePixelRatio, ctx = cv.getContext("2d"); cv.width = S; cv.height = S;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  const cx = 150, cy = 150, R = 130, mx = d.max;
+  ctx.fillStyle = "#101010"; ctx.fillRect(0, 0, 300, 300);
+  ctx.strokeStyle = "#2e2e2e"; ctx.lineWidth = 1; ctx.font = "10px Helvetica, Arial, sans-serif"; ctx.fillStyle = "#666";
+  for (let k = 1; k <= 4; k++) { ctx.beginPath(); ctx.arc(cx, cy, R * k / 4, 0, 7); ctx.stroke(); }
+  for (let a = 0; a < 360; a += 30) { const t = a * Math.PI / 180; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + R * Math.sin(t), cy + R * Math.cos(t)); ctx.stroke(); }
+  ctx.fillText(Math.round(mx) + " cd", cx + 4, cy + R - 4);
+  const plane = (phi, color) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.beginPath();
+    for (let s = -180; s <= 180; s += 1 / STEPS) {
+      const g = Math.abs(s), ph = s >= 0 ? phi : phi + 180;
+      const I = tableAt(tab, g, ph - settings.rot), t = s * Math.PI / 180;
+      const x = cx + R * I * Math.sin(t), y = cy + R * I * Math.cos(t);
+      s === -180 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  };
+  plane(0, "#e0604f"); plane(90, "#4f9ae0");
+  const label = p => "C" + ((p + 360 - settings.rot) % 360);
+  ctx.fillStyle = "#e0604f"; ctx.fillText(label(0) + "–" + label(180), 8, 14);
+  ctx.fillStyle = "#4f9ae0"; ctx.fillText(label(90) + "–" + label(270), 8, 27);
+}
+/* ================= file-system backends ================= */
+/* node: { name, path, dir:bool, list():Promise<node[]>, text():Promise<string> } */
+const isIES = n => /\.ies$/i.test(n);
+const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+const cmp = (a, b) => (b.dir - a.dir) || byName.compare(a.name, b.name);
+
+function fsaNode(h, path) {
+  return { name: h.name, path, dir: h.kind === "directory", h,
+    async list() { const out = []; for await (const c of h.values()) if (c.kind === "directory" || isIES(c.name)) out.push(fsaNode(c, path + "/" + c.name)); return out.sort(cmp); },
+    async text() { return (await h.getFile()).text(); } };
+}
+function httpNode(url, name, path, dir) {
+  return { name, path, dir, url,
+    async list() {
+      const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error("HTTP " + r.status);
+      const doc = new DOMParser().parseFromString(await r.text(), "text/html"), out = [], seen = new Set();
+      const heading = doc.title + " " + (doc.querySelector("h1")?.textContent || "");
+      const listing = /\b(index of|directory (listing|of)|listing directory)\b/i.test(heading) ||
+        doc.querySelector("pre a[href], table a[href][title], #files a[href]");
+      if (!listing || doc.querySelector("#dirInput, #btnSamples, meta[http-equiv='refresh' i]"))
+        throw new Error("No directory listing");
+      for (const a of doc.querySelectorAll("a[href]")) {
+        let u, rest;
+        try {
+          u = new URL(a.getAttribute("href"), url);
+          if (!u.href.startsWith(url) || u.href === url || u.search || u.hash || seen.has(u.href)) continue;
+          rest = decodeURIComponent(u.href.slice(url.length));
+        } catch { continue; }
+        const isDir = rest.endsWith("/"), nm = rest.replace(/\/$/, "");
+        if (!nm || nm.includes("/") || (!isDir && !isIES(nm))) continue;
+        seen.add(u.href); out.push(httpNode(u.href, nm, path + "/" + nm, isDir));
+      }
+      if (!out.length) throw new Error("No directory entries");
+      return out.sort(cmp);
+    },
+    async text() { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); } };
+}
+function fileListRoot(files) {                 // <input webkitdirectory> fallback (static snapshot)
+  const name = files[0].webkitRelativePath.split("/")[0];
+  const root = { name, path: name, dir: true, map: new Map(), snapshot: true };
+  for (const f of files) {
+    const parts = f.webkitRelativePath.split("/"); if (!isIES(parts.at(-1))) continue;
+    let n = root;
+    for (let i = 1; i < parts.length - 1; i++) {
+      if (!n.map.has(parts[i])) n.map.set(parts[i], { name: parts[i], path: n.path + "/" + parts[i], dir: true, map: new Map() });
+      n = n.map.get(parts[i]);
+    }
+    n.map.set(parts.at(-1), { name: parts.at(-1), path: n.path + "/" + parts.at(-1), dir: false, file: f });
+  }
+  const wrap = n => n.dir ? { ...n, async list() { return [...n.map.values()].map(wrap).sort(cmp); } }
+                          : { ...n, async text() { return n.file.text(); } };
+  return wrap(root);
+}
+
+function manifestRoot(base, list, name) {       // samples/index.json: relative .ies paths (for hosted demos)
+  const root = { name, path: name, dir: true, map: new Map() };
+  for (const rel of list) {
+    const parts = rel.split("/"); let n = root;
+    for (let i = 0; i < parts.length - 1; i++) {
+      if (!n.map.has(parts[i])) n.map.set(parts[i], { name: parts[i], path: n.path + "/" + parts[i], dir: true, map: new Map() });
+      n = n.map.get(parts[i]);
+    }
+    n.map.set(parts.at(-1), { name: parts.at(-1), path: n.path + "/" + parts.at(-1), dir: false, url: new URL(rel.split("/").map(encodeURIComponent).join("/"), base).href });
+  }
+  const wrap = n => n.dir ? { ...n, async list() { return [...n.map.values()].map(wrap).sort(cmp); } }
+                          : { ...n, async text() { const r = await fetch(n.url); if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); } };
+  return wrap(root);
+}
+
+/* remember the picked folder (IndexedDB) */
+const idb = (() => { let p; const db = () => p || (p = new Promise((res, rej) => { const r = indexedDB.open("ies-browser", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  return { async get(k) { const d = await db(); return new Promise(r => { const q = d.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => r(q.result); q.onerror = () => r(); }); },
+           async set(k, v) { const d = await db(); return new Promise(r => { const t = d.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = r; t.onerror = r; }); } }; })();
+
+/* ================= UI ================= */
+const $ = id => document.getElementById(id);
+let root = null, current = null, items = [], viewId = 0, libraryId = 0;
+const cache = new Map(), listings = new Map();
+const CACHE_BYTES = 24 * 1024 * 1024;
+let cacheBytes = 0;
+
+async function loadIES(node) {
+  const epoch = libraryId;
+  let d = cache.get(node.path);
+  if (d) { cache.delete(node.path); cache.set(node.path, d); return d; }
+  const txt = await node.text();
+  if (epoch !== libraryId) throw new Error("Folder changed");
+  // A concurrent detail/thumbnail read may have completed first.
+  if (cache.has(node.path)) return cache.get(node.path);
+  d = parseIES(txt);
+  if (d.bytes <= CACHE_BYTES) {
+    cache.set(node.path, d); cacheBytes += d.bytes;
+    while (cacheBytes > CACHE_BYTES || cache.size > 1000) {
+      const oldest = cache.keys().next().value;
+      cacheBytes -= cache.get(oldest).bytes; cache.delete(oldest);
+    }
+  }
+  return d;
+}
+
+// The tree, grid and recursive traversal share each listing until Refresh.
+// A rejected promise is evicted so a click can retry immediately.
+function listOnce(node) {
+  if (!listings.has(node.path)) {
+    const pending = node.list().catch(err => {
+      if (listings.get(node.path) === pending) listings.delete(node.path);
+      throw err;
+    });
+    listings.set(node.path, pending);
+  }
+  return listings.get(node.path);
+}
+
+let restoring = null;
+async function setRoot(node, restore = false, initialList = null) {
+  // A second F5 can arrive while the first rebuild still has an incomplete tree.
+  const prior = restore && restoring;
+  const selected = restore ? prior?.selected ?? current?.path : node.path;
+  const expanded = new Set(prior?.expanded), needed = new Set(), failures = new Map();
+  // Also recreate collapsed ancestors of a selected or expanded descendant.
+  function remember(path) {
+    while (path && path !== node.path && path.includes("/")) {
+      path = path.slice(0, path.lastIndexOf("/"));
+      if (needed.has(path)) break;
+      needed.add(path);
+    }
+  }
+  if (restore) {
+    if (prior) for (const path of expanded) remember(path);
+    for (const div of $("tree").querySelectorAll(".node")) {
+      if (div._expanded) { expanded.add(div._node.path); remember(div._node.path); }
+    }
+    remember(selected);
+  } else expanded.add(node.path);
+
+  restoring = { selected, expanded };
+  libraryId++; const my = ++viewId;
+  root = node; current = null; $("start").style.display = "none";
+  cache.clear(); cacheBytes = 0; listings.clear(); resetGrid();
+  if (initialList) listings.set(node.path, Promise.resolve(initialList));
+  $("status").textContent = "Reading…";
+  const top = treeNode(node);
+  $("tree").replaceChildren(top);
+  let target = top;
+  async function rebuild(div) {
+    const path = div._node.path;
+    if (path === selected) target = div;
+    if (!expanded.has(path) && !needed.has(path)) return;
+    div._toggle(expanded.has(path));
+    const children = await div._load();
+    if (my !== viewId) return;
+    if (div._error) failures.set(path, div._error);
+    await Promise.all(children.map(rebuild));
+  }
+  await rebuild(top);
+  if (my !== viewId) return;
+  restoring = null;
+  target.firstElementChild.classList.add("sel");
+  if (target._error) {
+    current = target._node;
+    $("status").textContent = "Cannot read folder: " + target._error.message;
+    return;
+  }
+  await showFolder(target._node, failures);
+}
+function treeNode(node) {
+  const div = document.createElement("div"); div.className = "node";
+  const row = document.createElement("div"); row.className = "row";
+  const tw = document.createElement("span"); tw.className = "tw"; tw.textContent = "▸";
+  row.append(tw, document.createTextNode(node.name)); row.title = node.path;
+  const kids = document.createElement("div"); kids.className = "kids"; kids.style.display = "none";
+  div.append(row, kids); div._node = node;
+  let loaded = false, pending;
+  div._toggle = open => {
+    div._expanded = open; kids.style.display = open ? "" : "none";
+    tw.textContent = loaded && !kids.childElementCount ? " " : open ? "▾" : "▸";
+  };
+  div._load = () => {
+    if (loaded) return [...kids.children];
+    if (pending) return pending;
+    kids.replaceChildren(); div._error = null;
+    pending = listOnce(node).then(list => {
+      if (!div.isConnected) return [];
+      const children = list.filter(n => n.dir).map(treeNode);
+      for (const child of children) kids.appendChild(child);
+      loaded = true;
+      div._toggle(div._expanded);
+      return children;
+    }).catch(err => {
+      if (!div.isConnected) return [];
+      div._error = err;
+      const retry = document.createElement("div"); retry.className = "row";
+      retry.textContent = retry.title = "Retry · " + err.message;
+      retry.onclick = () => row.click();
+      kids.replaceChildren(retry);
+      return [];
+    }).finally(() => { pending = null; });
+    return pending;
+  };
+  tw.onclick = e => {
+    e.stopPropagation(); div._toggle(!div._expanded);
+    if (div._expanded) div._load();
+  };
+  row.onclick = () => {
+    $("tree").querySelector(".row.sel")?.classList.remove("sel");
+    row.classList.add("sel"); div._toggle(true); div._load(); showFolder(node);
+  };
+  return div;
+}
+
+async function collect(node, rec, my, failures, out = []) {
+  if (failures.has(node.path)) return out;
+  let list;
+  try { list = await listOnce(node); }
+  catch (err) { failures.set(node.path, err); return out; }
+  for (const n of list) {
+    if (my !== viewId) break;
+    if (!n.dir) out.push(n);
+    else if (rec) await collect(n, true, my, failures, out);
+  }
+  return out;
+}
+
+// Keep only the rows in view plus a 400px margin. Padding stands in for
+// omitted rows so scrolling and keyboard navigation use the full list.
+const main = $("main"), grid = $("grid"), cells = new Map(), dirty = new Set();
+let queue = [], busy = 0, paintFrame = 0, layoutFrame = 0;
+function release(cell) {
+  dirty.delete(cell);
+  cell.firstElementChild.width = cell.firstElementChild.height = 0;
+  cell._d = null;
+  cell.remove();
+}
+function resetGrid() {
+  closeDetail();
+  for (const cell of cells.values()) release(cell);
+  cells.clear(); items = []; queue = [];
+  grid.replaceChildren(); grid.style.padding = "0";
+  main.scrollTop = 0;
+}
+function makeCell(i) {
+  const n = items[i], c = document.createElement("div");
+  c.className = "cell"; c._node = n; c.title = n.path;
+  const cv = document.createElement("canvas"); cv.width = cv.height = 0;
+  const nm = document.createElement("div"); nm.className = "nm";
+  const rel = n.path.slice(current.path.length + 1), slash = rel.lastIndexOf("/");
+  if (slash >= 0) {
+    const prefix = document.createElement("i");
+    prefix.textContent = rel.slice(0, slash + 1); nm.append(prefix);
+  }
+  nm.append(rel.slice(slash + 1));
+  c.append(cv, nm); c.onclick = () => openDetail(i);
+  cells.set(i, c); queue.push(c);
+  return c;
+}
+function layoutGrid() {
+  if (!items.length) return;
+  const rect = grid.getBoundingClientRect(), view = main.getBoundingClientRect();
+  const gap = 8, size = +$("tsize").value;
+  const cols = Math.max(1, Math.floor((rect.width + gap) / (size + gap)));
+  const width = (rect.width + gap) / cols - gap;
+  const stride = width + 21 + gap; // square inside border + 13px caption and 8px padding
+  const rows = Math.ceil(items.length / cols);
+  const first = Math.max(0, Math.min(rows - 1, Math.floor((view.top - rect.top - 400) / stride)));
+  const last = Math.min(rows, Math.max(first + 1, Math.ceil((view.bottom - rect.top + 400) / stride)));
+  const start = first * cols, end = Math.min(items.length, last * cols);
+  grid.style.gridTemplateColumns = "repeat(" + cols + ", minmax(0, 1fr))";
+  grid.style.gridAutoRows = (stride - gap) + "px";
+  grid.style.paddingTop = first * stride + "px";
+  grid.style.paddingBottom = (rows - last) * stride + "px";
+  for (const [i, cell] of cells) {
+    if (i < start || i >= end) { release(cell); cells.delete(i); }
+  }
+  queue = queue.filter(c => c.isConnected);
+  let next = grid.firstElementChild;
+  for (let i = start; i < end; i++) {
+    if (cells.has(i)) next = next.nextElementSibling;
+    else grid.insertBefore(makeCell(i), next);
+  }
+  pump();
+}
+function scheduleLayout() {
+  if (!layoutFrame) layoutFrame = requestAnimationFrame(() => { layoutFrame = 0; layoutGrid(); });
+}
+main.addEventListener("scroll", scheduleLayout, { passive: true });
+const resize = new ResizeObserver(scheduleLayout);
+resize.observe(main); resize.observe($("status"));
+
+function cellError(cell, err) {
+  cell.classList.add("err");
+  cell.title = cell._node.path + "\n" + err.message;
+}
+function pump() {
+  while (busy < 12 && queue.length) {
+    const cell = queue.shift(); if (!cell.isConnected) continue;
+    busy++;
+    loadIES(cell._node).then(d => {
+      if (!cell.isConnected) return;
+      cell._d = d; scheduleDraw(cell);
+      const m = d.meta;
+      cell.title = [cell._node.path, m.MANUFAC, m.LUMINAIRE, m.LUMCAT, m.LAMPCAT,
+        !d.max && "no light"].filter(Boolean).join("\n");
+    }).catch(err => { if (cell.isConnected) cellError(cell, err); })
+      .finally(() => { busy--; pump(); });
+  }
+}
+function scheduleDraw(cell) {
+  dirty.add(cell);
+  if (!paintFrame) paintFrame = requestAnimationFrame(paint);
+}
+function paint() {
+  paintFrame = 0;
+  const deadline = performance.now() + 8;
+  const px = Math.round(+$("tsize").value * Math.min(devicePixelRatio, 1.5));
+  for (const cell of dirty) {
+    dirty.delete(cell);
+    try { renderTo(cell.firstElementChild, px, cell._d); }
+    catch (err) { cellError(cell, err); }
+    if (performance.now() >= deadline) break;
+  }
+  if (dirty.size) paintFrame = requestAnimationFrame(paint);
+}
+
+async function showFolder(node, failures = new Map()) {
+  restoring = null;
+  current = node; const my = ++viewId;
+  resetGrid();
+  $("status").textContent = "Reading…";
+  const rec = $("rec").checked;
+  const list = await collect(node, rec, my, failures);
+  if (my !== viewId) return;
+  const f = $("filter").value.trim().toLowerCase();
+  items = f ? list.filter(n => n.path.toLowerCase().includes(f)) : list;
+  $("status").textContent = `${node.path.replace(/\//g, " / ")}  ·  ${items.length} file${items.length === 1 ? "" : "s"}` + (f ? ` matching “${f}”` : "");
+  let incomplete = false;
+  for (const [path, err] of failures) {
+    if (path !== node.path && !(rec && path.startsWith(node.path + "/"))) continue;
+    const retry = document.createElement("div"); retry.className = "row";
+    retry.textContent = retry.title = "Cannot read " + path + ": " + err.message + " · Retry";
+    retry.onclick = refresh;
+    $("status").appendChild(retry);
+    incomplete = true;
+  }
+  layoutGrid();
+  if (!items.length && !incomplete) grid.innerHTML = `<div id="empty">No .ies files in this folder${$("rec").checked ? "" : " (tick “subfolders” to include the folders below)"}.</div>`;
+}
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function redrawAll() {
+  for (const c of cells.values()) if (c._d) scheduleDraw(c);
+  if ($("det").classList.contains("on")) openDetail(detIdx);
+}
+
+/* ---- detail view ---- */
+let detIdx = -1, detailRequest = 0;
+function clearDetail() {
+  for (const cv of [$("big"), $("polar")]) cv.width = cv.height = 0;
+}
+async function openDetail(i) {
+  if (i < 0 || i >= items.length) return;
+  const request = ++detailRequest, n = items[i];
+  detIdx = i; $("det").classList.add("on");
+  clearDetail(); $("meta").textContent = n.name;
+  let d;
+  try {
+    d = await loadIES(n);
+    if (request !== detailRequest) return;
+    const big = $("big"), px = Math.round(big.clientWidth * devicePixelRatio);
+    const tab = renderTo(big, px, d);
+    drawPolar($("polar"), d, tab);
+  } catch (e) {
+    if (request !== detailRequest) return;
+    clearDetail();
+    $("meta").innerHTML = `<b>${esc(n.name)}</b><br>${esc(e.message)}`;
+    return;
+  }
+  const m = d.meta, row = (k, v) => v ? `<span>${k}</span> ${esc(String(v))}<br>` : "";
+  const unit = d.units === 1 ? "ft" : "m";
+  $("meta").innerHTML = `<b>${esc(n.name)}</b><br>` + row("Folder", n.path.slice(0, -n.name.length - 1)) +
+    row("Manufacturer", m.MANUFAC) + row("Luminaire", m.LUMINAIRE) + row("Catalogue", m.LUMCAT) + row("Lamp", m.LAMPCAT) +
+    row("Test", m.TEST) + row("Date", m.ISSUEDATE || m.DATE) +
+    row("Lamp flux", d.lumens > 0 ? `${Math.round(d.lumens)} lm × ${d.lamps}` : "absolute photometry") +
+    row("Power", d.watts ? d.watts + " W" : "") + row("Peak", Math.round(d.max) + " cd") +
+    row("Size", d.size.map(x => Math.abs(x)).join(" × ") + " " + unit) +
+    row("Angles", `V ${d.V[0]}–${d.V.at(-1)}° (${d.nv}), H ${d.H[0]}–${d.H.at(-1)}° (${d.nh})`) +
+    row("Photometry", ["", "type C", "type B", "type A"][d.ptype] || d.ptype) +
+    (d.tiltIgnored ? "TILT data ignored<br>" : "") + (!d.max ? "no light<br>" : "") +
+    `<span>Room</span> ${ROOM.w}×${ROOM.d} m, h ${ROOM.h} m, light ${ROOM.light[1]} m high, ${ROOM.light[2]} m from wall`;
+}
+function closeDetail() { detailRequest++; clearDetail(); $("det").classList.remove("on"); detIdx = -1; }
+$("det").onclick = e => { if (e.target.id === "det") closeDetail(); };
+
+/* ---- controls ---- */
+async function pickFolder() {
+  if (window.showDirectoryPicker) {
+    try { const h = await showDirectoryPicker({ id: "ies", mode: "read" }); await idb.set("root", h).catch(() => {}); setRoot(fsaNode(h, h.name)); }
+    catch (e) { if (e.name !== "AbortError") alert(e.message); }
+  } else pickSnapshot(false);
+}
+function pickSnapshot(restore) {
+  const input = $("dirInput");
+  input.value = "";
+  input.onchange = () => {
+    if (!input.files.length) return;
+    const node = fileListRoot(input.files);
+    setRoot(node, restore && node.path === root?.path);
+  };
+  input.click();
+}
+$("btnPick").onclick = pickFolder;
+function refresh() {
+  if (!root) return;
+  if (root.snapshot) return pickSnapshot(true);
+  return setRoot(root, true);
+}
+$("btnRefresh").onclick = refresh;
+$("rec").onchange = () => current && showFolder(current);
+let ft; $("filter").oninput = () => { clearTimeout(ft); ft = setTimeout(() => current && showFolder(current), 200); };
+$("expo").oninput = () => { settings.expo = +$("expo").value; redrawAll(); };
+$("tsize").oninput = scheduleLayout;
+$("tsize").onchange = redrawAll;
+function rotate() { settings.rot = (settings.rot + 90) % 360; $("btnRot").textContent = `${settings.rot}°`; redrawAll(); }
+$("btnView").onclick = e => { e.stopPropagation(); $("view").classList.toggle("on"); };
+document.addEventListener("click", e => { if (!$("view").contains(e.target) && e.target.id !== "btnView") $("view").classList.remove("on"); });
+$("btnRot").onclick = rotate;
+document.addEventListener("keydown", e => {
+  if ($("about").open || (e.target.tagName === "INPUT" && e.target.type === "text")) return;
+  if (e.key === "F5") { e.preventDefault(); refresh(); }
+  else if (e.key === "r" || e.key === "R") rotate();
+  else if ($("det").classList.contains("on")) {
+    if (e.key === "Escape") closeDetail();
+    else if (e.key === "ArrowRight") openDetail(Math.min(items.length - 1, detIdx + 1));
+    else if (e.key === "ArrowLeft") openDetail(Math.max(0, detIdx - 1));
+  }
+});
+
+/* ---- about ---- */
+$("about").querySelector(".ver").textContent = "v" + VERSION;
+$("aboutBtn").onclick = () => $("about").showModal();
+$("aboutClose").onclick = () => $("about").close();
+
+/* ---- start-up ---- */
+(async () => {
+  initGL();
+  $("btnStart").onclick = pickFolder;
+  const samplesUrl = new URL("samples/", location.href).href;
+  fetch(samplesUrl + "index.json").then(r => r.ok ? r.json() : null).then(list => {
+    if (!Array.isArray(list) || !list.length) return;
+    $("btnSamples").style.display = "";
+    $("btnSamples").onclick = () => setRoot(manifestRoot(samplesUrl, list, "samples"));
+    if (new URLSearchParams(location.search).has("demo")) { $("rec").checked = true; $("btnSamples").click(); }
+  }).catch(() => {});
+  if (location.protocol.startsWith("http")) {          // served by a local web server: browse the HTML's own folder
+    const url = location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
+    const q = new URLSearchParams(location.search).get("name");
+    const name = q || decodeURIComponent(new URL(url).pathname.replace(/\/$/, "").split("/").pop()) || "IES library";
+    const n = httpNode(url, name, name, true);
+    try { const list = await n.list(); if (!root) setRoot(n, false, list); return; } catch (e) { /* no directory listing: fall back to picker */ }
+  }
+  if (!window.showDirectoryPicker) { $("startNote").textContent = "This browser will load a snapshot of the folder. Chrome or Edge read it live."; return; }
+  try {
+    const h = await idb.get("root");
+    if (h && !root) {
+      if (await h.queryPermission({ mode: "read" }) === "granted") { if (!root) setRoot(fsaNode(h, h.name)); return; }
+      $("btnStart").textContent = `Open “${h.name}”`;
+      $("startNote").innerHTML = `<a href="#" id="other" style="color:#aaa">choose another folder</a>`;
+      $("other").onclick = e => { e.preventDefault(); pickFolder(); };
+      $("btnStart").onclick = async () => {
+        if (await h.requestPermission({ mode: "read" }) === "granted") setRoot(fsaNode(h, h.name)); else pickFolder();
+      };
+    }
+  } catch (e) { /* no stored handle */ }
+})();
+</script>
+</body>
+</html>

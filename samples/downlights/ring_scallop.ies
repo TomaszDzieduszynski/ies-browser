@@ -1,0 +1,13 @@
+IESNA:LM-63-2002
+[TEST] synthetic
+[MANUFAC] ies-browser sample (synthetic, CC0)
+[LUMINAIRE] Spot with halo ring
+[LAMP] generic
+TILT=NONE
+1 1000 1 19 1 1 2 0.1 0.1 0
+1.0 1.0 10
+0 5 10 15 20 25 30 35 40 45
+50 55 60 65 70 75 80 85 90
+0
+1000.0 891.9 631.7 353.6 161.1 142.0 326.6 275.1 59.5 3.2
+0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0

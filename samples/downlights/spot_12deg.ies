@@ -1,0 +1,13 @@
+IESNA:LM-63-2002
+[TEST] synthetic
+[MANUFAC] ies-browser sample (synthetic, CC0)
+[LUMINAIRE] Narrow spot 12 deg
+[LAMP] generic
+TILT=NONE
+1 1000 1 19 1 1 2 0.1 0.1 0
+1.0 1.0 10
+0 5 10 15 20 25 30 35 40 45
+50 55 60 65 70 75 80 85 90
+0
+1000.0 618.1 144.9 12.6 0.4 0.0 0.0 0.0 0.0 0.0
+0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0

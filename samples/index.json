@@ -1,0 +1,11 @@
+[
+ "downlights/flood_40deg.ies",
+ "downlights/ring_scallop.ies",
+ "downlights/spot_12deg.ies",
+ "downlights/wide_90deg.ies",
+ "linear/batwing.ies",
+ "linear/elliptical_beam.ies",
+ "wall/kick_30deg.ies",
+ "wall/up_down.ies",
+ "wall/wallwasher.ies"
+]
