@@ -7,6 +7,10 @@ in the same box with floor, walls and ceiling, as in a renderer's IES preview.
 
 or [try it on the sample files](https://tomaszdzieduszynski.github.io/ies-browser/?demo)
 
+## [⬇ Download IES Browser](https://github.com/TomaszDzieduszynski/ies-browser/releases/latest/download/IES_Browser.zip)
+
+The page and the Windows launcher in one zip, to keep next to your IES library.
+
 Version 1.0.0 · runs in any current browser with WebGL2 · nothing to install · your files
 never leave your computer
 
@@ -37,9 +41,9 @@ New files and folders show up after **Refresh** (F5).
 
 ## Keep it next to your IES library
 
-Download [`IES_Browser.html`](IES_Browser.html) (and, on Windows,
-[`IES_Browser.bat`](IES_Browser.bat)) into your IES folder. The page is a
-single file. Then:
+[Download the zip](https://github.com/TomaszDzieduszynski/ies-browser/releases/latest/download/IES_Browser.zip)
+and unpack `IES_Browser.html` (and, on Windows, `IES_Browser.bat`) into your
+IES folder. The page is a single file. Then:
 
 - **Double-click it** and choose the folder once, as above (Chrome or Edge;
   Firefox loads a one-off snapshot of the folder instead).
