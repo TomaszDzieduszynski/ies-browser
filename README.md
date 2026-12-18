@@ -26,8 +26,7 @@ never leave your computer
    curve and the data in the file: manufacturer, luminaire, lamp, flux, power,
    peak intensity, angles.
 
-New files show up whenever you open a folder again. New folders show up in
-the tree after **Refresh**.
+New files and folders show up after **Refresh** (F5).
 
 | Key | Action |
 |---|---|
